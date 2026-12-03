@@ -279,7 +279,6 @@ footer a:hover{color:#fff; text-decoration:underline}
       </div>
       <div class="hero-actions">
         <a class="btn btn-primary" href="#register">Register now</a>
-        <a class="btn btn-outline" href="#submit-task">Submit a task</a>
       </div>
       <p class="hero-roles">Questions? Email <a href="mailto:dataneststudio@gmail.com">dataneststudio@gmail.com</a></p>
     </div>
@@ -335,7 +334,7 @@ footer a:hover{color:#fff; text-decoration:underline}
         <li><strong>4 weeks, one task per week.</strong> A new task is given every week. Each task is reviewed, mistakes are pointed out, and you resubmit after fixing them.</li>
         <li><strong>Certificate only on completion.</strong> The Certificate of Completion is given only after all four weekly tasks are completed and reviewed successfully.</li>
         <li><strong>Following our LinkedIn page is a must.</strong> To apply, you must follow DataNest Studio on LinkedIn — <a href="https://www.linkedin.com/company/dataneststudio/" target="_blank" rel="noopener noreferrer">linkedin.com/company/dataneststudio</a>.</li>
-        <li><strong>Every task needs a LinkedIn post and a Drive link.</strong> For each task you must post on LinkedIn that you are doing the task at DataNest Studio, upload the task file to your own Google Drive set to “Anyone with the link can view”, and submit both links in the task form below.</li>
+        <li><strong>Every task needs a LinkedIn post and a Drive link.</strong> For each task you must post on LinkedIn that you are doing the task at DataNest Studio, upload the task file to your own Google Drive set to “Anyone with the link can view”, and submit both links from your intern account. Selected interns get their account login and submission instructions by email with each task.</li>
         <li><strong>No fee, ever.</strong> We never charge for the internship or the certificate. We also never ask for your CNIC number.</li>
       </ul>
     </div>
@@ -414,49 +413,8 @@ footer a:hover{color:#fff; text-decoration:underline}
     <div class="section-head" style="margin-left:auto;margin-right:auto;text-align:center">
       <p class="kicker">Step 2 — Weekly task</p>
       <h2 id="task-h">Submit a task</h2>
-      <p>Already registered? Submit your weekly task here — your Drive link and your LinkedIn post link, both required.</p>
+      <p>Task submission lives inside your intern account — each registered intern gets a unique account where their tasks, submissions and progress are shown. Selected interns receive their account login by email with their first task. Accounts are coming soon; until then, submission instructions come by email with each task.</p>
     </div>
-    <form class="intern-form" id="taskForm" novalidate>
-      <div class="field">
-        <label for="tkName">Full Name (as per CNIC) *</label>
-        <input type="text" id="tkName" name="name" autocomplete="name" required placeholder="Your full name, exactly as written on your CNIC">
-      </div>
-      <div class="field">
-        <label for="tkEmail">Email *</label>
-        <input type="email" id="tkEmail" name="email" autocomplete="email" required placeholder="The same email you registered with">
-      </div>
-      <div class="field">
-        <label for="tkTrack">Internship Track *</label>
-        <select id="tkTrack" name="track" required>
-          <option value="" selected>Choose a track…</option>
-          <option>Data Analyst</option>
-          <option>Power BI</option>
-          <option>Excel</option>
-        </select>
-      </div>
-      <div class="field">
-        <label for="tkWeek">Week / Task *</label>
-        <select id="tkWeek" name="week" required>
-          <option value="" selected>Choose…</option>
-          <option>Week 1</option>
-          <option>Week 2</option>
-          <option>Week 3</option>
-          <option>Week 4</option>
-        </select>
-      </div>
-      <div class="field">
-        <label for="tkDrive">Google Drive Link *</label>
-        <input type="url" id="tkDrive" name="drive_link" required placeholder="https://drive.google.com/file/d/…">
-      </div>
-      <div class="field">
-        <label for="tkPost">LinkedIn Post Link *</label>
-        <input type="url" id="tkPost" name="linkedin_post" required placeholder="https://www.linkedin.com/posts/…">
-      </div>
-      <button type="submit" class="btn btn-primary" id="tkSubmit" style="width:100%">Submit task</button>
-      <p class="form-note">Before submitting, set your Drive file to “Anyone with the link can view” — otherwise we cannot open your task. Your LinkedIn post should say you are doing this task at DataNest Studio.</p>
-      <p class="form-error" id="taskError" role="alert"></p>
-      <p class="form-done" id="taskDone"></p>
-    </form>
   </div>
 </section>
 </main>
