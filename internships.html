@@ -556,12 +556,14 @@ function wireForm(opts){
       // request reached the Apps Script web app successfully.
       doneBox.textContent = opts.doneText + ' Submitted on ' + stampNow() + ' (PKT).';
       doneBox.style.display = 'block';
+      doneBox.scrollIntoView({behavior:'smooth', block:'center'});
       form.reset();
       if(submitBtn){ submitBtn.disabled = false; submitBtn.textContent = originalLabel; }
       if(window.followGate) followGate();
     }).catch(function(){
       errorBox.textContent = 'Sorry — your submission could not be sent. Please check your connection and try again, or email us directly at dataneststudio@gmail.com.';
       errorBox.style.display = 'block';
+      errorBox.scrollIntoView({behavior:'smooth', block:'center'});
       if(submitBtn){ submitBtn.disabled = false; submitBtn.textContent = originalLabel; }
       if(window.followGate) followGate();
     });
