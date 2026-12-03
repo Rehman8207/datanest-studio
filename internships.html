@@ -240,6 +240,10 @@ footer a:hover{color:#fff; text-decoration:underline}
 .hero-badges span{border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:5px 13px;font-size:.86rem;font-weight:650;color:#C4D2E8}
 
 </style>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 </head>
 <body>
 
@@ -257,6 +261,7 @@ footer a:hover{color:#fff; text-decoration:underline}
         <li><a href="index.html#work">Work</a></li>
         <li><a href="index.html#jobs">Jobs</a></li>
         <li><a href="internships.html" class="active" aria-current="page">Internships</a></li>
+        <li><a href="account.html">Account</a></li>
         <li><a href="index.html#team">Team</a></li>
         <li><a href="index.html#about">About</a></li>
         <li><a href="index.html#contact">Contact</a></li>
@@ -280,6 +285,7 @@ footer a:hover{color:#fff; text-decoration:underline}
       <div class="hero-actions">
         <a class="btn btn-primary" href="#register">Register now</a>
       </div>
+      <p class="hero-roles">Already registered? <a href="account.html">Log in to your account</a></p>
       <p class="hero-roles">Questions? Email <a href="mailto:dataneststudio@gmail.com">dataneststudio@gmail.com</a></p>
     </div>
     <div></div>
@@ -334,7 +340,7 @@ footer a:hover{color:#fff; text-decoration:underline}
         <li><strong>4 weeks, one task per week.</strong> A new task is given every week. Each task is reviewed, mistakes are pointed out, and you resubmit after fixing them.</li>
         <li><strong>Certificate only on completion.</strong> The Certificate of Completion is given only after all four weekly tasks are completed and reviewed successfully.</li>
         <li><strong>Following our LinkedIn page is a must.</strong> To apply, you must follow DataNest Studio on LinkedIn — <a href="https://www.linkedin.com/company/dataneststudio/" target="_blank" rel="noopener noreferrer">linkedin.com/company/dataneststudio</a>.</li>
-        <li><strong>Every task needs a LinkedIn post and a Drive link.</strong> For each task you must post on LinkedIn that you are doing the task at DataNest Studio, upload the task file to your own Google Drive set to “Anyone with the link can view”, and submit both links from your intern account. Selected interns get their account login and submission instructions by email with each task.</li>
+        <li><strong>Every task needs a LinkedIn post and a Drive link.</strong> For each task you must post on LinkedIn that you are doing the task at DataNest Studio, upload the task file to your own Google Drive set to “Anyone with the link can view”, and submit both links from your intern account. Your account is created when you register — after selection, your tasks appear in your account dashboard, and each task also arrives by email.</li>
         <li><strong>No fee, ever.</strong> We never charge for the internship or the certificate. We also never ask for your CNIC number.</li>
       </ul>
     </div>
@@ -391,6 +397,14 @@ footer a:hover{color:#fff; text-decoration:underline}
         <label for="rgWhy">Why do you want to join? *</label>
         <textarea id="rgWhy" name="why" required placeholder="A few lines — what do you want to learn, and why this track?"></textarea>
       </div>
+      <div class="field">
+        <label for="rgPassword">Create a password (for your intern account, min 6 characters) *</label>
+        <input type="password" id="rgPassword" name="password" autocomplete="new-password" required minlength="6" placeholder="At least 6 characters">
+      </div>
+      <div class="field">
+        <label for="rgConfirm">Confirm password *</label>
+        <input type="password" id="rgConfirm" name="confirm_password" autocomplete="new-password" required minlength="6" placeholder="Type the same password again">
+      </div>
       <div class="field follow-box">
         <div class="check-row">
           <input type="checkbox" id="rgFollow" name="followed_linkedin" required>
@@ -413,7 +427,7 @@ footer a:hover{color:#fff; text-decoration:underline}
     <div class="section-head" style="margin-left:auto;margin-right:auto;text-align:center">
       <p class="kicker">Step 2 — Weekly task</p>
       <h2 id="task-h">Submit a task</h2>
-      <p>Task submission lives inside your intern account — each registered intern gets a unique account where their tasks, submissions and progress are shown. Selected interns receive their account login by email with their first task. Accounts are coming soon; until then, submission instructions come by email with each task.</p>
+      <p>Task submission lives inside your intern account — each registered intern gets a unique account where their tasks, submissions and progress are shown. <a href="account.html">Log in to your account</a> to see your tasks and submit them. Each task also arrives by email.</p>
     </div>
   </div>
 </section>
@@ -454,6 +468,7 @@ footer a:hover{color:#fff; text-decoration:underline}
           <li><a href="index.html#work">Our Work</a></li>
           <li><a href="index.html#jobs">Jobs &amp; Internships</a></li>
           <li><a href="internships.html">Internships</a></li>
+          <li><a href="account.html">My Account</a></li>
           <li><a href="index.html#team">Team</a></li>
           <li><a href="index.html#about">About</a></li>
           <li><a href="index.html#privacy">Privacy</a></li>
@@ -570,11 +585,34 @@ function wireForm(opts){
   });
 }
 
-wireForm({
-  formId: 'regForm', errorId: 'regError', doneId: 'regDone', submitId: 'rgSubmit',
-  formKind: 'registration',
-  doneText: 'Thank you — your application is under review. Our team will contact you by email.',
-  fields: [
+/* ============================================================
+   REGISTRATION — creates the intern account (Firebase) AND
+   posts the application to the Sheet (Apps Script) as before.
+   If Firebase cannot be reached (network), the Sheet post still
+   goes through on its own so no application is ever lost.
+   ============================================================ */
+var FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCcM0-1RTjOyiTbn37zBaKd9mb7eKw97kk",
+  authDomain: "datanest-studio.firebaseapp.com",
+  projectId: "datanest-studio",
+  storageBucket: "datanest-studio.firebasestorage.app",
+  messagingSenderId: "836963238655",
+  appId: "1:836963238655:web:793b30789904523c7082ca"
+};
+function firebaseApp(){
+  if(typeof firebase === 'undefined') return null;
+  try{
+    return (firebase.apps && firebase.apps.length) ? firebase.app() : firebase.initializeApp(FIREBASE_CONFIG);
+  }catch(e){ return null; }
+}
+
+(function(){
+  var form = document.getElementById('regForm');
+  if(!form) return;
+  var errorBox = document.getElementById('regError');
+  var doneBox = document.getElementById('regDone');
+  var submitBtn = document.getElementById('rgSubmit');
+  var FIELDS = [
     { id: 'rgName', key: 'name', required: true, missing: 'Please add your full name (as per CNIC).' },
     { id: 'rgEmail', key: 'email', kind: 'email', required: true, missing: 'Please add your email address.' },
     { id: 'rgWhatsapp', key: 'whatsapp', required: true, missing: 'Please add your WhatsApp number.' },
@@ -584,8 +622,151 @@ wireForm({
     { id: 'rgLinkedin', key: 'linkedin', kind: 'linkedin', required: true, missing: 'Please add your LinkedIn profile URL.' },
     { id: 'rgWhy', key: 'why', required: true, missing: 'Please write a few lines about why you want to join.' },
     { id: 'rgFollow', key: 'followed_linkedin', type: 'checkbox', required: true, missing: 'Please follow DataNest Studio on LinkedIn first, then tick this box — following the page is required to apply.' }
-  ]
-});
+  ];
+  var OLD_DONE = 'Thank you — your application is under review. Our team will contact you by email.';
+  var NEW_DONE = 'Thank you — your application is under review. Our team will contact you by email. We also sent a verification link to your email — please click it to activate your intern account.';
+  function showError(msg){
+    errorBox.textContent = msg;
+    errorBox.style.display = 'block';
+    errorBox.scrollIntoView({behavior:'smooth', block:'center'});
+  }
+  function showErrorHtml(html){
+    errorBox.innerHTML = html;
+    errorBox.style.display = 'block';
+    errorBox.scrollIntoView({behavior:'smooth', block:'center'});
+  }
+  function showDone(html){
+    doneBox.innerHTML = html;
+    doneBox.style.display = 'block';
+    doneBox.scrollIntoView({behavior:'smooth', block:'center'});
+    form.reset();
+    if(submitBtn){ submitBtn.disabled = false; submitBtn.textContent = 'Submit registration'; }
+    if(window.followGate) followGate();
+  }
+  function restoreBtn(){
+    if(submitBtn){ submitBtn.disabled = false; submitBtn.textContent = 'Submit registration'; }
+    if(window.followGate) followGate();
+  }
+  function postToSheet(values){
+    if(!APPS_SCRIPT_URL || APPS_SCRIPT_URL.indexOf('REPLACE_WITH') !== -1){
+      return Promise.reject(new Error('sheet-not-connected'));
+    }
+    return fetch(APPS_SCRIPT_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(values)
+    });
+  }
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    errorBox.style.display = 'none';
+    doneBox.style.display = 'none';
+    var values = {};
+    var problem = '';
+    for(var i = 0; i < FIELDS.length; i++){
+      var f = FIELDS[i];
+      var el = document.getElementById(f.id);
+      var val = f.type === 'checkbox' ? el.checked : el.value.trim();
+      values[f.key] = val;
+      if(!problem){
+        if(f.required && (val === '' || val === false)){
+          problem = f.missing;
+        } else if(f.kind === 'email' && val && !isEmail(val)){
+          problem = 'Please add a valid email address so we can reply.';
+        } else if(f.kind === 'linkedin' && val && val.indexOf('linkedin.com') === -1){
+          problem = 'The LinkedIn link must be a LinkedIn profile URL (linkedin.com). Please check it and try again.';
+        }
+      }
+    }
+    if(problem){ showError(problem); return; }
+    var pw = document.getElementById('rgPassword').value;
+    var pw2 = document.getElementById('rgConfirm').value;
+    if(pw.length < 6){
+      showError('Please create a password of at least 6 characters for your intern account.');
+      return;
+    }
+    if(pw !== pw2){
+      showError('The two passwords do not match — please type the same password in both boxes.');
+      return;
+    }
+    if(submitBtn){ submitBtn.disabled = true; submitBtn.textContent = 'Sending…'; }
+    values.form = 'registration';
+    var app = firebaseApp();
+    if(!app){
+      // Firebase SDK did not load (offline?) — Sheet-only fallback.
+      postToSheet(values).then(function(){
+        showDone(OLD_DONE + ' Submitted on ' + stampNow() + ' (PKT).');
+      }).catch(function(){
+        showError('Sorry — your registration could not be sent. Please check your connection and try again, or email us directly at dataneststudio@gmail.com.');
+        restoreBtn();
+      });
+      return;
+    }
+    var auth = app.auth();
+    auth.createUserWithEmailAndPassword(values.email, pw).then(function(cred){
+      var uid = cred.user.uid;
+      return cred.user.sendEmailVerification().then(function(){
+        return app.firestore().collection('interns').doc(uid).set({
+          name: values.name,
+          email: values.email,
+          whatsapp: values.whatsapp,
+          track: values.track,
+          status: 'applied',
+          college: values.college || '',
+          linkedin: values.linkedin,
+          why: values.why,
+          followedLinkedin: true,
+          currentWeek: 0,
+          currentTask: null,
+          tasks: {
+            week1: { status: 'pending', driveLink: '', postLink: '', feedback: '' },
+            week2: { status: 'pending', driveLink: '', postLink: '', feedback: '' },
+            week3: { status: 'pending', driveLink: '', postLink: '', feedback: '' },
+            week4: { status: 'pending', driveLink: '', postLink: '', feedback: '' }
+          },
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        }).catch(function(){
+          // Doc write failed (e.g. rules not published yet) — do NOT lose the
+          // application: the Sheet post below still runs, and the user is told
+          // to email us so we can activate their account.
+          window.__docWriteFailed = true;
+        });
+      }).then(function(){
+        return postToSheet(values);
+      }).then(function(){
+        if(window.__docWriteFailed){
+          showDone(OLD_DONE + ' Submitted on ' + stampNow() + ' (PKT). Note: your intern account could not be set up automatically — please email us at dataneststudio@gmail.com so we can activate it.');
+        } else {
+          showDone(NEW_DONE + ' Submitted on ' + stampNow() + ' (PKT). <a href="account.html">Go to your account</a>');
+        }
+      });
+    }).catch(function(err){
+      if(err && err.code === 'auth/email-already-in-use'){
+        showErrorHtml('This email already has an account — please <a href="account.html">log in instead</a>.');
+        restoreBtn();
+        return;
+      }
+      if(err && err.code && err.code.indexOf('auth/network') === 0){
+        // Firebase unreachable — fall back to Sheet only, keep the application.
+        postToSheet(values).then(function(){
+          showDone(OLD_DONE + ' Submitted on ' + stampNow() + ' (PKT).');
+        }).catch(function(){
+          showError('Sorry — your registration could not be sent. Please check your connection and try again, or email us directly at dataneststudio@gmail.com.');
+          restoreBtn();
+        });
+        return;
+      }
+      if(err && err.message === 'sheet-not-connected'){
+        showError('Sorry — submissions are not connected yet. Please email your details to dataneststudio@gmail.com for now, and try again later.');
+        restoreBtn();
+        return;
+      }
+      showError('Sorry — your registration could not be sent. Please check your connection and try again, or email us directly at dataneststudio@gmail.com.');
+      restoreBtn();
+    });
+  });
+})();
 
 /* Follow gate: the registration submit button stays disabled until the
    "I have followed" box is ticked. Without following, no submit is possible. */
