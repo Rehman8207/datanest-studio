@@ -339,7 +339,7 @@ footer a:hover{color:#fff; text-decoration:underline}
         <li><strong>Unpaid and remote.</strong> This is a learning internship — there is no stipend, and all work is done from home, in English or Urdu.</li>
         <li><strong>4 weeks, one task per week.</strong> A new task is given every week. Each task is reviewed, mistakes are pointed out, and you resubmit after fixing them.</li>
         <li><strong>Certificate only on completion.</strong> The Certificate of Completion is given only after all four weekly tasks are completed and reviewed successfully.</li>
-        <li><strong>Following our LinkedIn page is a must.</strong> To apply, you must follow DataNest Studio on LinkedIn — <a href="https://www.linkedin.com/company/dataneststudio/" target="_blank" rel="noopener noreferrer">linkedin.com/company/dataneststudio</a>.</li>
+        <li><strong>Following our LinkedIn page is a must.</strong> To apply, you must follow DataNest Studio on LinkedIn — <a href="https://www.linkedin.com/company/dataneststudio/" target="_blank" rel="noopener noreferrer">linkedin.com/company/dataneststudio</a>. We check every application against our followers list before selecting — only followers are selected.</li>
         <li><strong>Every task needs a LinkedIn post and a Drive link.</strong> For each task you must post on LinkedIn that you are doing the task at DataNest Studio, upload the task file to your own Google Drive set to “Anyone with the link can view”, and submit both links from your intern account. Your account is created when you register — after selection, your tasks appear in your account dashboard, and each task also arrives by email.</li>
         <li><strong>No fee, ever.</strong> We never charge for the internship or the certificate. We also never ask for your CNIC number.</li>
       </ul>
@@ -624,7 +624,7 @@ function firebaseApp(){
     { id: 'rgFollow', key: 'followed_linkedin', type: 'checkbox', required: true, missing: 'Please follow DataNest Studio on LinkedIn first, then tick this box — following the page is required to apply.' }
   ];
   var OLD_DONE = 'Thank you — your application is under review. Our team will contact you by email.';
-  var NEW_DONE = 'Thank you — your application is under review. Our team will contact you by email. We also sent a verification link to your email — please click it to activate your intern account.';
+  var NEW_DONE = 'Thank you — your application is under review. Our team will contact you by email. We also sent a verification link to your email — please click it to activate your intern account. Important: we check every application against our LinkedIn followers — only followers are selected, so make sure you are following our page.';
   function showError(msg){
     errorBox.textContent = msg;
     errorBox.style.display = 'block';
