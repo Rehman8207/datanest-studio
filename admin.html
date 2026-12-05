@@ -292,7 +292,7 @@ select{width:100%;min-height:48px;padding:11px 13px;border-radius:9px;border:1.5
     <div>
       <p class="kicker" style="color:#2FD598">Internships — DataNest Studio</p>
       <h1>Admin <span class="accent">panel.</span></h1>
-      <p class="hero-sub">Manage interns: select them, review their tasks, unlock the next week, and keep their records up to date. Only the DataNest Studio admin account can use this page.</p>
+      <p class="hero-sub">Manage interns: select them, review their tasks, unlock the next week, and keep their records up to date.</p>
     </div>
     <div></div>
   </div>
@@ -312,11 +312,10 @@ select{width:100%;min-height:48px;padding:11px 13px;border-radius:9px;border:1.5
     <!-- LOGIN -->
     <div id="view-login" class="auth-box" style="display:none">
       <h3 style="margin-top:0">Admin log in</h3>
-      <p class="form-note">Only the DataNest Studio admin account (<strong>dataneststudio@gmail.com</strong>) can use this panel.</p>
       <form id="loginForm" novalidate>
         <div class="field">
           <label for="lgEmail">Email *</label>
-          <input type="email" id="lgEmail" autocomplete="email" required placeholder="dataneststudio@gmail.com">
+          <input type="email" id="lgEmail" autocomplete="email" required placeholder="you@example.com">
         </div>
         <div class="field">
           <label for="lgPassword">Password *</label>
@@ -332,7 +331,6 @@ select{width:100%;min-height:48px;padding:11px 13px;border-radius:9px;border:1.5
     <!-- NOT AUTHORIZED -->
     <div id="view-denied" class="auth-box" style="display:none">
       <h3 style="margin-top:0">You are not authorized to use this panel</h3>
-      <p>You are logged in as <strong id="deniedEmail"></strong>, but only the DataNest Studio admin account (<strong>dataneststudio@gmail.com</strong>) can use the admin panel.</p>
       <p><button type="button" class="link-btn" id="dnLogout">Log out</button></p>
       <p><a href="account.html">Go to the intern account page</a></p>
     </div>
@@ -343,7 +341,7 @@ select{width:100%;min-height:48px;padding:11px 13px;border-radius:9px;border:1.5
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
           <div>
             <h3 style="margin-bottom:4px">Interns</h3>
-            <p class="form-note" style="margin:0">Logged in as <strong>dataneststudio@gmail.com</strong> &middot; click an intern to open their record.</p>
+            <p class="form-note" style="margin:0">Logged in &middot; click an intern to open their record.</p>
           </div>
           <button type="button" class="link-btn" id="adLogout">Log out</button>
         </div>
@@ -488,7 +486,7 @@ function friendlyAuthError(err){
   if(err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential')
     return 'Wrong password — please try again.';
   if(err.code === 'auth/user-not-found')
-    return 'No admin account found for this email. Create the admin user in the Firebase console first (Authentication → Add user, dataneststudio@gmail.com).';
+    return 'No account found for this email.';
   if(err.code === 'auth/invalid-email')
     return 'Please enter a valid email address.';
   if(err.code === 'auth/too-many-requests')
@@ -521,7 +519,6 @@ if(typeof firebase === 'undefined'){
   auth.onAuthStateChanged(function(user){
     if(!user){ showView('view-login'); return; }
     if(user.email !== ADMIN_EMAIL){
-      document.getElementById('deniedEmail').textContent = user.email || '';
       showView('view-denied');
       return;
     }
@@ -603,7 +600,7 @@ if(typeof firebase === 'undefined'){
       if(currentDetailId) renderDetail();
     }).catch(function(){
       document.getElementById('view-loading').innerHTML =
-        '<p>Sorry — the intern list could not be loaded. This usually means the Firestore rules have not been published yet (the admin exception for dataneststudio@gmail.com), or the admin account is not signed in. Please check the Admin Guide and try again.</p>';
+        '<p>Sorry — the intern list could not be loaded. Please check your connection and try again.</p>';
     });
   }
 
