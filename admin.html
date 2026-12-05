@@ -663,7 +663,14 @@ if(typeof firebase === 'undefined'){
 
   window.adminOpen = function(id){
     currentDetailId = id;
-    renderDetail();
+    try{
+      renderDetail();
+    }catch(err){
+      // Never fail silently: if an unexpected doc shape breaks the record
+      // view, show the error instead of leaving the row just highlighted.
+      document.getElementById('adDetail').innerHTML =
+        '<p class="form-error">Sorry — this intern’s record could not be opened (' + esc(err && err.message ? err.message : 'unknown error') + '). Please tell the admin the intern’s name so the record can be checked.</p>';
+    }
     document.getElementById('adDetailCard').style.display = 'block';
     document.getElementById('adDetailCard').scrollIntoView({behavior:'smooth'});
   }
@@ -671,8 +678,8 @@ if(typeof firebase === 'undefined'){
   function renderDetail(){
     var d = findIntern(currentDetailId);
     if(!d){ document.getElementById('adDetailCard').style.display = 'none'; return; }
-    var tasks = d.tasks || {};
-    var week = d.currentWeek || 0;
+    var tasks = (d.tasks && typeof d.tasks === 'object') ? d.tasks : {};
+    var week = Number(d.currentWeek) || 0;
     var html = '';
     html += '<h3 style="margin-bottom:4px">' + esc(d.name || d.email || '') + '</h3>';
     html += '<p class="form-note" style="margin:0 0 14px">' + esc(d.track || '') + ' &middot; ' + esc(d.email || '') + ' &middot; <span class="status-badge status-' + esc(d.status || 'applied') + '">' + esc(STATUS_LABELS[d.status] || d.status || 'Applied') + '</span> &middot; current week: ' + esc(week) + '</p>';
@@ -704,7 +711,7 @@ if(typeof firebase === 'undefined'){
       var t = tasks['week' + w] || { status: 'pending' };
       // Old-model docs (selected before 5 Dec 2026, e.g. Farhan) keep the
       // Week 1 brief in currentTask instead of tasks.weekN — fall back to it.
-      var ct = (d.currentTask && d.currentTask.week === w) ? d.currentTask : null;
+      var ct = (d.currentTask && Number(d.currentTask.week) === w) ? d.currentTask : null;
       var wTitle = t.title || (ct && ct.title ? ct.title : '');
       var wBrief = t.brief || (ct && ct.brief ? ct.brief : '');
       var locked = (d.status === 'selected' && w > week);
@@ -735,7 +742,7 @@ if(typeof firebase === 'undefined'){
       html += '<p class="form-note">Change a task title or brief here — it updates in the intern&rsquo;s account straight away. Copy briefs from the private task bank. Use this to move an intern selected before 5 Dec 2026 onto the new model: paste all 4 titles and briefs, then save.</p>';
       for(var e = 1; e <= 4; e++){
         var te = tasks['week' + e] || {};
-        var ce = (d.currentTask && d.currentTask.week === e) ? d.currentTask : null;
+        var ce = (d.currentTask && Number(d.currentTask.week) === e) ? d.currentTask : null;
         var eTitle = te.title || (ce && ce.title ? ce.title : '');
         var eBrief = te.brief || (ce && ce.brief ? ce.brief : '');
         html += '<div class="field"><label for="edTitle' + e + '">Week ' + e + ' — title</label><input type="text" id="edTitle' + e + '" value="' + esc(eTitle) + '"></div>';
