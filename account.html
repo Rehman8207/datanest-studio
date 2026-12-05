@@ -454,9 +454,12 @@ footer a:hover{color:#fff; text-decoration:underline}
 
 // ============================================================
 // INTERN ACCOUNT — Firebase (free Spark plan, dataneststudio)
-// Task briefs are NEVER in this page — the dashboard only shows
-// whatever is stored in the intern's Firestore doc (currentWeek +
-// tasks.weekN title/brief, legacy currentTask as fallback).
+// Task briefs are NEVER in this page — the open week's brief is
+// fetched from the /briefs collection (one doc per track per week)
+// and ONLY for the intern's currentWeek. Locked future briefs are
+// never requested. Transitional fallback: if that brief doc does
+// not exist yet, the brief stored in the intern's own doc
+// (tasks.weekN.brief, legacy currentTask) is shown instead.
 // ============================================================
 var firebaseConfig = {
   apiKey: "AIzaSyCcM0-1RTjOyiTbn37zBaKd9mb7eKw97kk",
@@ -510,6 +513,13 @@ var TASK_LABELS = { pending: 'Not started yet', submitted: 'Submitted — waitin
 var currentUser = null;
 var currentDoc = null;
 var currentDocRef = null;
+var currentBrief = null;    // {title, brief} from /briefs for the open week
+var currentBriefId = null;
+
+function briefIdFor(track, week){
+  var slug = String(track || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return slug + '-week' + week;
+}
 
 if(typeof firebase === 'undefined'){
   document.getElementById('view-loading').innerHTML =
@@ -652,11 +662,28 @@ if(typeof firebase === 'undefined'){
 
   function loadDashboard(user){
     showView('view-loading');
+    currentDoc = null; currentDocRef = null; currentBrief = null; currentBriefId = null;
     var ref = db.collection('interns').doc(user.uid);
     ref.get().then(function(snap){
       if(!snap.exists){ showView('view-missing'); return; }
       currentDoc = snap.data();
       currentDocRef = ref;
+      currentBrief = null; currentBriefId = null;
+      // Fetch ONLY the open week's brief from /briefs — never the other
+      // weeks. Rules allow this get only for the intern's own track and a
+      // week they have reached. If the brief doc is missing (migration
+      // not done yet), the fallback in renderDashboard shows the brief
+      // stored in the intern's own doc instead.
+      var week = Number(currentDoc.currentWeek) || 0;
+      if(currentDoc.status === 'selected' && week >= 1 && week <= 4){
+        currentBriefId = briefIdFor(currentDoc.track, week);
+        return db.collection('briefs').doc(currentBriefId).get().then(function(bsnap){
+          if(bsnap.exists) currentBrief = bsnap.data() || null;
+        }).catch(function(){ currentBrief = null; });
+      }
+      return null;
+    }).then(function(){
+      if(!currentDoc) return;
       renderDashboard(user, currentDoc);
       showView('view-dash');
     }).catch(function(){
@@ -684,14 +711,17 @@ if(typeof firebase === 'undefined'){
     document.getElementById('dashProgressFill').style.width = (approved / 4 * 100) + '%';
 
     var ctBox = document.getElementById('currentTask');
-    // Open task: derived from currentWeek + tasks.weekN (new model). Legacy
-    // fallback: doc.currentTask (set manually before the new model).
+    // Open task: title comes from the intern doc (tasks.weekN.title);
+    // the brief comes from /briefs (fetched in loadDashboard, open week
+    // only). Transitional fallback: brief stored in the intern's own doc
+    // (tasks.weekN.brief, legacy currentTask) while migration is in
+    // progress. Locked future weeks are never shown here.
     var week = doc.currentWeek || 0;
     var isSelected = (doc.status === 'selected');
     var openTask = null;
     if(isSelected && week >= 1 && week <= 4){
       var tw0 = tasks['week' + week];
-      if(tw0 && tw0.title) openTask = { week: week, title: tw0.title, brief: tw0.brief || '' };
+      if(tw0 && tw0.title) openTask = { week: week, title: tw0.title, brief: (currentBrief && currentBrief.brief) || tw0.brief || '' };
       else if(doc.currentTask && doc.currentTask.title) openTask = doc.currentTask;
     }
     if(openTask){
@@ -726,7 +756,9 @@ if(typeof firebase === 'undefined'){
       else label = TASK_LABELS[tw.status] || tw.status;
       out += '<div class="week-row"><div class="w-title">' + esc(title) + '</div>';
       out += '<div class="w-status">' + esc(label) + '</div>';
-      if(!locked && w2 < week && tw.brief) out += '<p class="task-brief" style="margin:8px 0 0;font-size:.94rem">' + esc(tw.brief) + '</p>';
+      // Briefs are shown ONLY for the open week (fetched from /briefs).
+      // Past weeks show title + status + feedback + submission links —
+      // their briefs are not re-fetched here.
       if(tw.submittedAt && tw.submittedAt.toDate){
         try { out += '<div class="w-status">Submitted on ' + esc(tw.submittedAt.toDate().toLocaleString('en-GB', { timeZone: 'Asia/Karachi', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })) + ' (PKT)</div>'; } catch(e) {}
       }

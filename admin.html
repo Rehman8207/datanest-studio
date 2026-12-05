@@ -455,9 +455,11 @@ select{width:100%;min-height:48px;padding:11px 13px;border-radius:9px;border:1.5
 // ============================================================
 // ADMIN PANEL — Firebase (free Spark plan, dataneststudio)
 // Only dataneststudio@gmail.com may use this page (checked here AND
-// in Firestore rules). Task briefs are NEVER in this page — the admin
-// pastes them from the private task bank into the select form; they
-// are stored in each intern's own Firestore doc only.
+// in Firestore rules). Task briefs are NEVER in this page and NEVER
+// in intern docs — they live in the /briefs collection (one doc per
+// track per week). The admin reads them from /briefs and writes them
+// there on select / "Edit task titles & briefs"; the same save strips
+// any brief text left in the intern's own doc.
 // ============================================================
 var ADMIN_EMAIL = 'dataneststudio@gmail.com';
 var firebaseConfig = {
@@ -507,6 +509,42 @@ var TASK_LABELS = { pending: 'Not started yet', submitted: 'Submitted — waitin
 
 var allInterns = [];
 var currentDetailId = null;
+var briefCache = {};   // briefId -> {track, week, title, brief} from /briefs
+
+function briefIdFor(track, week){
+  var slug = String(track || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return slug + '-week' + week;
+}
+
+// Load all 4 brief docs for a track into briefCache (admin only).
+// A missing doc is not an error — renderDetail falls back to any brief
+// text still stored in the intern's own doc (migration in progress).
+function loadBriefsFor(track){
+  if(!track) return Promise.resolve();
+  var jobs = [];
+  for(var w = 1; w <= 4; w++){
+    (function(week){
+      var id = briefIdFor(track, week);
+      jobs.push(db.collection('briefs').doc(id).get().then(function(snap){
+        if(snap.exists) briefCache[id] = snap.data() || {};
+      }).catch(function(){}));
+    })(w);
+  }
+  return Promise.all(jobs);
+}
+
+// The brief text for week w of the intern currently open, from /briefs
+// first, then (transitional) from the intern's own doc.
+function briefFor(w){
+  var d = findIntern(currentDetailId);
+  if(!d) return '';
+  var cached = briefCache[briefIdFor(d.track, w)];
+  if(cached && cached.brief) return cached.brief;
+  var t = (d.tasks && typeof d.tasks === 'object') ? (d.tasks['week' + w] || {}) : {};
+  if(t.brief) return t.brief;
+  var ct = (d.currentTask && Number(d.currentTask.week) === w) ? d.currentTask : null;
+  return (ct && ct.brief) ? ct.brief : '';
+}
 
 if(typeof firebase === 'undefined'){
   document.getElementById('view-loading').innerHTML =
@@ -597,7 +635,15 @@ if(typeof firebase === 'undefined'){
       renderCounts();
       renderList();
       showView('view-admin');
-      if(currentDetailId) renderDetail();
+      if(currentDetailId){
+        var dd = findIntern(currentDetailId);
+        (dd && dd.track ? loadBriefsFor(dd.track) : Promise.resolve()).then(function(){
+          try{ renderDetail(); }catch(err){
+            document.getElementById('adDetail').innerHTML =
+              '<p class="form-error">Sorry — this intern’s record could not be opened (' + esc(err && err.message ? err.message : 'unknown error') + '). Please tell the admin the intern’s name so the record can be checked.</p>';
+          }
+        });
+      }
     }).catch(function(){
       document.getElementById('view-loading').innerHTML =
         '<p>Sorry — the intern list could not be loaded. Please check your connection and try again.</p>';
@@ -660,16 +706,22 @@ if(typeof firebase === 'undefined'){
 
   window.adminOpen = function(id){
     currentDetailId = id;
-    try{
-      renderDetail();
-    }catch(err){
-      // Never fail silently: if an unexpected doc shape breaks the record
-      // view, show the error instead of leaving the row just highlighted.
-      document.getElementById('adDetail').innerHTML =
-        '<p class="form-error">Sorry — this intern’s record could not be opened (' + esc(err && err.message ? err.message : 'unknown error') + '). Please tell the admin the intern’s name so the record can be checked.</p>';
-    }
     document.getElementById('adDetailCard').style.display = 'block';
     document.getElementById('adDetailCard').scrollIntoView({behavior:'smooth'});
+    var d = findIntern(id);
+    // Briefs come from /briefs (all 4 for the intern's track) — load
+    // them first, then render. A missing brief doc is not fatal: the
+    // detail view falls back to any brief text in the intern's own doc.
+    (d && d.track ? loadBriefsFor(d.track) : Promise.resolve()).then(function(){
+      try{
+        renderDetail();
+      }catch(err){
+        // Never fail silently: if an unexpected doc shape breaks the record
+        // view, show the error instead of leaving the row just highlighted.
+        document.getElementById('adDetail').innerHTML =
+          '<p class="form-error">Sorry — this intern’s record could not be opened (' + esc(err && err.message ? err.message : 'unknown error') + '). Please tell the admin the intern’s name so the record can be checked.</p>';
+      }
+    });
   }
 
   function renderDetail(){
@@ -695,7 +747,7 @@ if(typeof firebase === 'undefined'){
 
     if(d.status !== 'selected'){
       html += '<h3 style="margin-top:22px">Select this intern</h3>';
-      html += '<p class="form-note">Check first that they really follow the DataNest Studio LinkedIn page (followers list) — only followers are selected. Paste the 4 task titles and briefs from the private task bank for their track (' + esc(d.track || '') + '). Week 1 opens as soon as you select them; the other weeks unlock one by one after each review.</p>';
+      html += '<p class="form-note">Check first that they really follow the DataNest Studio LinkedIn page (followers list) — only followers are selected. Paste the 4 task titles and briefs from the private task bank for their track (' + esc(d.track || '') + '). Briefs are stored separately from intern records — the intern can only ever read the brief for their open week. Week 1 opens as soon as you select them; the other weeks unlock one by one after each review.</p>';
       for(var s = 1; s <= 4; s++){
         html += '<div class="field"><label for="selTitle' + s + '">Week ' + s + ' — title *</label><input type="text" id="selTitle' + s + '" placeholder="Week ' + s + ' task title"></div>';
         html += '<div class="field"><label for="selBrief' + s + '">Week ' + s + ' — brief *</label><textarea id="selBrief' + s + '" placeholder="Full task brief for Week ' + s + '…"></textarea></div>';
@@ -707,10 +759,12 @@ if(typeof firebase === 'undefined'){
     for(var w = 1; w <= 4; w++){
       var t = tasks['week' + w] || { status: 'pending' };
       // Old-model docs (selected before 5 Dec 2026, e.g. Farhan) keep the
-      // Week 1 brief in currentTask instead of tasks.weekN — fall back to it.
+      // Week 1 title in currentTask instead of tasks.weekN — fall back to it.
       var ct = (d.currentTask && Number(d.currentTask.week) === w) ? d.currentTask : null;
       var wTitle = t.title || (ct && ct.title ? ct.title : '');
-      var wBrief = t.brief || (ct && ct.brief ? ct.brief : '');
+      // Brief text comes from /briefs (briefFor), with a transitional
+      // fallback to any brief still stored in the intern's own doc.
+      var wBrief = briefFor(w);
       var locked = (d.status === 'selected' && w > week);
       html += '<div class="week-row"><div class="w-title">Week ' + w + (wTitle ? ' — ' + esc(wTitle) : '') + '</div>';
       html += '<div class="w-status">' + (locked ? 'Locked — complete Week ' + (w - 1) + ' first.' : esc(TASK_LABELS[t.status] || t.status)) + '</div>';
@@ -736,12 +790,12 @@ if(typeof firebase === 'undefined'){
 
     if(d.status === 'selected'){
       html += '<h3 style="margin-top:22px">Edit task titles &amp; briefs</h3>';
-      html += '<p class="form-note">Change a task title or brief here — it updates in the intern&rsquo;s account straight away. Copy briefs from the private task bank. Use this to move an intern selected before 5 Dec 2026 onto the new model: paste all 4 titles and briefs, then save.</p>';
+      html += '<p class="form-note">Change a task title or brief here — it updates in the intern&rsquo;s account straight away. Copy briefs from the private task bank. Briefs are stored separately from intern records, so an intern can only ever read the brief for their open week. Saving here also removes any brief text left in this intern&rsquo;s own record. Use this to move an intern selected before 5 Dec 2026 onto the new model: paste all 4 titles and briefs, then save.</p>';
       for(var e = 1; e <= 4; e++){
         var te = tasks['week' + e] || {};
         var ce = (d.currentTask && Number(d.currentTask.week) === e) ? d.currentTask : null;
         var eTitle = te.title || (ce && ce.title ? ce.title : '');
-        var eBrief = te.brief || (ce && ce.brief ? ce.brief : '');
+        var eBrief = briefFor(e);
         html += '<div class="field"><label for="edTitle' + e + '">Week ' + e + ' — title</label><input type="text" id="edTitle' + e + '" value="' + esc(eTitle) + '"></div>';
         html += '<div class="field"><label for="edBrief' + e + '">Week ' + e + ' — brief</label><textarea id="edBrief' + e + '">' + esc(eBrief) + '</textarea></div>';
       }
@@ -779,7 +833,7 @@ if(typeof firebase === 'undefined'){
     if(!d) return;
     var err = document.getElementById('selError');
     if(err) err.textContent = '';
-    var upd = { status: 'selected', currentWeek: 1, currentTask: firebase.firestore.FieldValue.delete() };
+    var titles = [], briefs = [];
     for(var w = 1; w <= 4; w++){
       var title = document.getElementById('selTitle' + w).value.trim();
       var brief = document.getElementById('selBrief' + w).value.trim();
@@ -787,10 +841,25 @@ if(typeof firebase === 'undefined'){
         if(err) err.textContent = 'Please fill in the title and brief for all 4 weeks before selecting.';
         return;
       }
-      upd['tasks.week' + w + '.title'] = title;
-      upd['tasks.week' + w + '.brief'] = brief;
+      titles.push(title); briefs.push(brief);
     }
-    db.collection('interns').doc(d._id).update(upd).then(function(){
+    // Titles go into the intern doc; briefs go into /briefs (one doc per
+    // track per week) — never into the intern doc, so locked future
+    // briefs stay unreadable to the intern. Any brief text left in the
+    // intern doc is deleted in the same batch.
+    var batch = db.batch();
+    var ref = db.collection('interns').doc(d._id);
+    var upd = { status: 'selected', currentWeek: 1, currentTask: firebase.firestore.FieldValue.delete() };
+    for(var w2 = 1; w2 <= 4; w2++){
+      upd['tasks.week' + w2 + '.title'] = titles[w2 - 1];
+      upd['tasks.week' + w2 + '.brief'] = firebase.firestore.FieldValue.delete();
+    }
+    batch.update(ref, upd);
+    for(var w3 = 1; w3 <= 4; w3++){
+      batch.set(db.collection('briefs').doc(briefIdFor(d.track, w3)),
+        { track: d.track, week: w3, title: titles[w3 - 1], brief: briefs[w3 - 1] }, { merge: true });
+    }
+    batch.commit().then(function(){
       reloadDetail();
     }).catch(function(){
       if(err) err.textContent = 'Could not select — please try again.';
@@ -850,12 +919,28 @@ if(typeof firebase === 'undefined'){
     var err = document.getElementById('tasksError');
     if(done) done.textContent = '';
     if(err) err.textContent = '';
-    var upd = {};
+    var titles = [], briefs = [];
     for(var w = 1; w <= 4; w++){
-      upd['tasks.week' + w + '.title'] = document.getElementById('edTitle' + w).value.trim();
-      upd['tasks.week' + w + '.brief'] = document.getElementById('edBrief' + w).value.trim();
+      titles.push(document.getElementById('edTitle' + w).value.trim());
+      briefs.push(document.getElementById('edBrief' + w).value.trim());
     }
-    db.collection('interns').doc(d._id).update(upd).then(function(){
+    // Titles go into the intern doc; briefs go into /briefs. The same
+    // batch also deletes any brief text left in the intern's own doc
+    // (and the legacy currentTask map) — after this save, this intern's
+    // record holds no brief text at all.
+    var batch = db.batch();
+    var ref = db.collection('interns').doc(d._id);
+    var upd = { currentTask: firebase.firestore.FieldValue.delete() };
+    for(var w2 = 1; w2 <= 4; w2++){
+      upd['tasks.week' + w2 + '.title'] = titles[w2 - 1];
+      upd['tasks.week' + w2 + '.brief'] = firebase.firestore.FieldValue.delete();
+    }
+    batch.update(ref, upd);
+    for(var w3 = 1; w3 <= 4; w3++){
+      batch.set(db.collection('briefs').doc(briefIdFor(d.track, w3)),
+        { track: d.track, week: w3, title: titles[w3 - 1], brief: briefs[w3 - 1] }, { merge: true });
+    }
+    batch.commit().then(function(){
       if(done) done.textContent = 'Saved.';
       reloadDetail();
     }).catch(function(){
