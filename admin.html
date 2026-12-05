@@ -581,7 +581,7 @@ if(typeof firebase === 'undefined'){
     f.style.display = (f.style.display === 'none') ? 'block' : 'none';
   });
   document.getElementById('adFilter').addEventListener('input', function(){ renderList(); });
-  document.getElementById('naSubmit').addEventListener('click', adminAdd);
+  document.getElementById('naSubmit').addEventListener('click', function(){ window.adminAdd(); });
 
   function loadAdmin(){
     showView('view-loading');
@@ -702,10 +702,16 @@ if(typeof firebase === 'undefined'){
     html += '<h3 style="margin-top:22px">Tasks</h3>';
     for(var w = 1; w <= 4; w++){
       var t = tasks['week' + w] || { status: 'pending' };
+      // Old-model docs (selected before 5 Dec 2026, e.g. Farhan) keep the
+      // Week 1 brief in currentTask instead of tasks.weekN — fall back to it.
+      var ct = (d.currentTask && d.currentTask.week === w) ? d.currentTask : null;
+      var wTitle = t.title || (ct && ct.title ? ct.title : '');
+      var wBrief = t.brief || (ct && ct.brief ? ct.brief : '');
       var locked = (d.status === 'selected' && w > week);
-      html += '<div class="week-row"><div class="w-title">Week ' + w + (t.title ? ' — ' + esc(t.title) : '') + '</div>';
+      html += '<div class="week-row"><div class="w-title">Week ' + w + (wTitle ? ' — ' + esc(wTitle) : '') + '</div>';
       html += '<div class="w-status">' + (locked ? 'Locked — complete Week ' + (w - 1) + ' first.' : esc(TASK_LABELS[t.status] || t.status)) + '</div>';
-      if(t.brief && !locked) html += '<p class="task-brief" style="margin:8px 0 0;font-size:.94rem">' + esc(t.brief) + '</p>';
+      if(wBrief && !locked) html += '<p class="task-brief" style="margin:8px 0 0;font-size:.94rem">' + esc(wBrief) + '</p>';
+      if(!wBrief && !locked) html += '<div class="w-status">Not set yet — paste the brief below (Edit task titles &amp; briefs).</div>';
       if(t.driveLink) html += '<div class="w-status">Drive file: <a href="' + esc(t.driveLink) + '" target="_blank" rel="noopener noreferrer">open file</a></div>';
       if(t.postLink) html += '<div class="w-status">LinkedIn post: <a href="' + esc(t.postLink) + '" target="_blank" rel="noopener noreferrer">open post</a></div>';
       if(t.feedback) html += '<div class="feedback-box"><strong>Feedback:</strong><br>' + esc(t.feedback) + '</div>';
@@ -729,8 +735,11 @@ if(typeof firebase === 'undefined'){
       html += '<p class="form-note">Change a task title or brief here — it updates in the intern&rsquo;s account straight away. Copy briefs from the private task bank. Use this to move an intern selected before 5 Dec 2026 onto the new model: paste all 4 titles and briefs, then save.</p>';
       for(var e = 1; e <= 4; e++){
         var te = tasks['week' + e] || {};
-        html += '<div class="field"><label for="edTitle' + e + '">Week ' + e + ' — title</label><input type="text" id="edTitle' + e + '" value="' + esc(te.title || '') + '"></div>';
-        html += '<div class="field"><label for="edBrief' + e + '">Week ' + e + ' — brief</label><textarea id="edBrief' + e + '">' + esc(te.brief || '') + '</textarea></div>';
+        var ce = (d.currentTask && d.currentTask.week === e) ? d.currentTask : null;
+        var eTitle = te.title || (ce && ce.title ? ce.title : '');
+        var eBrief = te.brief || (ce && ce.brief ? ce.brief : '');
+        html += '<div class="field"><label for="edTitle' + e + '">Week ' + e + ' — title</label><input type="text" id="edTitle' + e + '" value="' + esc(eTitle) + '"></div>';
+        html += '<div class="field"><label for="edBrief' + e + '">Week ' + e + ' — brief</label><textarea id="edBrief' + e + '">' + esc(eBrief) + '</textarea></div>';
       }
       html += '<p><button type="button" class="btn btn-primary" onclick="adminSaveTasks()">Save task titles &amp; briefs</button> <span class="form-done" id="tasksDone"></span><span class="form-error" id="tasksError" role="alert"></span></p>';
     }
