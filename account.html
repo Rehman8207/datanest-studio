@@ -455,7 +455,8 @@ footer a:hover{color:#fff; text-decoration:underline}
 // ============================================================
 // INTERN ACCOUNT — Firebase (free Spark plan, dataneststudio)
 // Task briefs are NEVER in this page — the dashboard only shows
-// whatever AR stored in the intern's Firestore doc (currentTask).
+// whatever is stored in the intern's Firestore doc (currentWeek +
+// tasks.weekN title/brief, legacy currentTask as fallback).
 // ============================================================
 var firebaseConfig = {
   apiKey: "AIzaSyCcM0-1RTjOyiTbn37zBaKd9mb7eKw97kk",
@@ -683,19 +684,30 @@ if(typeof firebase === 'undefined'){
     document.getElementById('dashProgressFill').style.width = (approved / 4 * 100) + '%';
 
     var ctBox = document.getElementById('currentTask');
-    var ct = doc.currentTask;
-    if(ct && ct.title){
-      var html = '<p style="margin:0 0 6px"><strong>Week ' + esc(ct.week || doc.currentWeek || '') + ' — ' + esc(ct.title) + '</strong></p>';
-      if(ct.brief) html += '<p class="task-brief" style="margin:0">' + esc(ct.brief) + '</p>';
+    // Open task: derived from currentWeek + tasks.weekN (new model). Legacy
+    // fallback: doc.currentTask (set manually before the new model).
+    var week = doc.currentWeek || 0;
+    var isSelected = (doc.status === 'selected');
+    var openTask = null;
+    if(isSelected && week >= 1 && week <= 4){
+      var tw0 = tasks['week' + week];
+      if(tw0 && tw0.title) openTask = { week: week, title: tw0.title, brief: tw0.brief || '' };
+      else if(doc.currentTask && doc.currentTask.title) openTask = doc.currentTask;
+    }
+    if(openTask){
+      var html = '<p style="margin:0 0 6px"><strong>Week ' + esc(openTask.week) + ' — ' + esc(openTask.title) + '</strong></p>';
+      if(openTask.brief) html += '<p class="task-brief" style="margin:0">' + esc(openTask.brief) + '</p>';
+      else html += '<p style="margin:0">Details for this task will appear here shortly — please email us at dataneststudio@gmail.com if it stays empty.</p>';
       ctBox.innerHTML = html;
+    } else if(isSelected){
+      ctBox.innerHTML = '<p style="margin:0">Your next task will appear here once your previous task is reviewed.</p>';
     } else {
-      ctBox.innerHTML = '<p style="margin:0">Your first task will appear here once you are selected — it will also arrive by email.</p>';
+      ctBox.innerHTML = '<p style="margin:0">Your first task will appear here once you are selected.</p>';
     }
 
-    var week = doc.currentWeek || 0;
     var submitCard = document.getElementById('submitCard');
     var curTask = (week >= 1 && week <= 4) ? (tasks['week' + week] || null) : null;
-    var canSubmit = ct && week >= 1 && curTask && (curTask.status === 'pending' || curTask.status === 'needs_fix');
+    var canSubmit = isSelected && openTask && week >= 1 && curTask && (curTask.status === 'pending' || curTask.status === 'needs_fix');
     submitCard.style.display = canSubmit ? 'block' : 'none';
     if(canSubmit){
       document.getElementById('sbSubmit').disabled = false;
@@ -706,9 +718,15 @@ if(typeof firebase === 'undefined'){
     var out = '';
     for(var w2 = 1; w2 <= 4; w2++){
       var tw = tasks['week' + w2] || { status: 'pending' };
-      var label = TASK_LABELS[tw.status] || tw.status;
-      out += '<div class="week-row"><div class="w-title">Week ' + w2 + '</div>';
+      var title = tw.title ? ('Week ' + w2 + ' — ' + tw.title) : ('Week ' + w2);
+      var label;
+      var locked = false;
+      if(!isSelected){ label = 'Locked — you will see this task once you are selected.'; locked = true; }
+      else if(w2 > week){ label = 'Locked — complete Week ' + (w2 - 1) + ' first.'; locked = true; }
+      else label = TASK_LABELS[tw.status] || tw.status;
+      out += '<div class="week-row"><div class="w-title">' + esc(title) + '</div>';
       out += '<div class="w-status">' + esc(label) + '</div>';
+      if(!locked && w2 < week && tw.brief) out += '<p class="task-brief" style="margin:8px 0 0;font-size:.94rem">' + esc(tw.brief) + '</p>';
       if(tw.submittedAt && tw.submittedAt.toDate){
         try { out += '<div class="w-status">Submitted on ' + esc(tw.submittedAt.toDate().toLocaleString('en-GB', { timeZone: 'Asia/Karachi', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })) + ' (PKT)</div>'; } catch(e) {}
       }
